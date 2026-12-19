@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presidency University — Campus Navigation System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">Presidency University — Campus Map</div>
+          <div class="brand-sub">
+            Simple Walking Directions · Faculty: <strong>Mr.Abhishek N</strong>
+            <span id="hdr-stats" class="hidden">36 Locations · 63 Paths</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="seg-group" role="group" aria-label="Map View">
+          <button data-style="blueprint" class="style-btn seg-btn active">2D Map</button>
+          <button data-style="3d" class="style-btn seg-btn">3D View</button>
+          <button data-style="tour360" class="style-btn seg-btn" title="Official Real-Photo 360° Virtual Campus Tour">🌐 360° Tour</button>
+        </div>
+
+        <button id="btn-high-contrast" class="btn-outline" title="High-contrast larger text for easier reading">Aa+ Clear</button>
+
+        <details class="popover-menu">
+          <summary class="btn-outline">More Options ▾</summary>
+          <div class="popover-panel">
+            <div style="font-size: 11px; font-weight: 700; color: var(--muted);">Map Orientation</div>
+            <div class="seg-group" role="group" aria-label="Orientation" style="width: 100%;">
+              <button data-orient="signboard" class="orient-btn seg-btn active" style="flex:1; font-size:11.5px; padding:5px 6px;">Signboard</button>
+              <button data-orient="north" class="orient-btn seg-btn" style="flex:1; font-size:11.5px; padding:5px 6px;">North-Up</button>
+            </div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px;">2D Map Style</div>
+            <div style="display: flex; gap: 4px;">
+              <button data-style="architectural" class="style-btn btn-outline" style="flex:1; font-size:11.5px; padding:5px 6px;">Architectural</button>
+              <button data-style="sketch" class="style-btn btn-outline" style="flex:1; font-size:11.5px; padding:5px 6px;">Sketch</button>
+            </div>
+            <div style="display: flex; gap: 4px; margin-top: 2px;">
+              <button id="btn-export-svg" class="btn-outline" style="flex:1; font-size:11.5px; padding:5px 6px;">Save SVG</button>
+              <button id="btn-export-png" class="btn-outline" style="flex:1; font-size:11.5px; padding:5px 6px;">Save PNG</button>
+            </div>
+            <button id="btn-campus-info" class="btn-outline" style="width:100%; font-size:11.5px; padding:6px 8px; margin-top:4px; border-color:var(--primary); color:var(--primary);">ℹ Campus Hours &amp; Helpdesk</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Search Bar & Quick Presets -->
+  <section class="search-strip">
+    <div class="search-strip-inner">
+      <div class="global-search-wrap">
+        <input
+          id="global-search"
+          type="search"
+          class="global-search-input"
+          placeholder="Where do you want to go? (e.g. M Block, Library, MT03, Entrance)..."
+          autocomplete="off"
+        />
+        <div id="global-search-results" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="strip-metrics">
+        <div class="strip-pill">
+          <span>Route:</span>
+          <strong id="strip-active-route">Select starting location &amp; destination</strong>
+        </div>
+        <span id="strip-active-algo" class="hidden">Dijkstra (Min Meters)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="layout">
+    <!-- Left: Clean Blueprint Map Canvas -->
+    <section class="card map-card">
+      <div class="map-toolbar">
+        <div class="toggles">
+          <label class="mode-map-only" style="font-size: 13px; font-weight: 600;">
+            <input id="toggle-missing" type="checkbox" checked />
+            <span>All Buildings</span>
+          </label>
+          <label class="mode-map-only" style="font-size: 13px; font-weight: 600;">
+            <input id="toggle-labels" type="checkbox" checked />
+            <span>Names</span>
+          </label>
+
+          <details class="popover-menu mode-map-only">
+            <summary class="btn-outline" style="font-size: 12px; padding: 5px 10px;">Layers ▾</summary>
+            <div class="popover-panel" style="left: 0; right: auto;">
+              <label style="color: var(--amber); font-weight: 600;">
+                <input id="toggle-osm" type="checkbox" />
+                <span>OpenStreetMap Overlay</span>
+              </label>
+              <label>
+                <input id="toggle-blocks" type="checkbox" checked />
+                <span>Block Tags</span>
+              </label>
+              <label>
+                <input id="toggle-graph" type="checkbox" />
+                <span>Walkway Network</span>
+              </label>
+              <label>
+                <input id="toggle-weights" type="checkbox" />
+                <span>All Edge Meters</span>
+              </label>
+              <label>
+                <input id="toggle-greenery" type="checkbox" checked />
+                <span>Lawns &amp; Trees</span>
+              </label>
+            </div>
+          </details>
+
+          <button type="button" id="btn-crowd-mode" class="btn-outline" style="font-size: 12px; padding: 5px 10px;" title="Add crowd to walkways so Dijkstra reroutes around congestion">👥 Add Crowd</button>
+          <button type="button" id="btn-break-rush" class="btn-outline" style="font-size: 12px; padding: 5px 10px;" title="Simulate B.Tech 3rd Year Break (10:40/2:20) & Lunch (11:45-1:25) rush in P, N, L & D blocks">🕒 Break Rush</button>
+        </div>
+
+        <div class="zoom-bar">
+          <button id="zoom-out" class="zoom-btn mono mode-map-only" title="Zoom Out">−</button>
+          <span id="zoom-readout" class="mono mode-map-only" style="width: 44px; text-align: center; color: var(--muted);">100%</span>
+          <button id="zoom-in" class="zoom-btn mono mode-map-only" title="Zoom In">+</button>
+          <button id="zoom-reset" class="btn-outline mode-map-only" style="padding: 4px 8px;">Fit</button>
+          <button id="btn-gps-locate" class="btn-outline" style="padding: 4px 9px;" title="Track live GPS latitude &amp; longitude">📍 GPS</button>
+          <button id="btn-fullscreen" class="btn-outline" style="padding: 4px 9px; border-color: var(--primary); color: var(--primary);" title="Toggle Fullscreen Map">⛶ Fullscreen</button>
+        </div>
+      </div>
+
+      <div id="pick-banner" class="pick-banner hidden">
+        <span>Click anywhere on the blueprint to set the new location coordinates.</span>
+        <button id="cancel-pick" style="background: none; border: none; text-decoration: underline; font-weight: 700;">Cancel</button>
+      </div>
+
+      <div id="crowd-banner" class="crowd-banner hidden">
+        <div class="crowd-banner-row">
+          <strong style="font-size: 12px; color: var(--amber);">👥 Campus Crowd Mode</strong>
+          <span id="crowd-count-badge" class="badge badge-amber mono">0 crowded paths</span>
+          <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+            <button type="button" class="chip-btn crowd-level-btn" data-level="1">Moderate (+90m)</button>
+            <button type="button" class="chip-btn crowd-level-btn active" data-level="2">Heavy (+240m)</button>
+            <button type="button" id="btn-crowd-rush" class="chip-btn" title="Simulate rush hour along COE ↔ HR & Admission spine">Rush Hour Spine</button>
+            <button type="button" id="btn-crowd-break" class="chip-btn" title="B.Tech 3rd Year Break Rush 10:40–10:50 & 2:20–2:30 (PT01–03, NT02, PIV, LFL, DSL)">☕ Break (10:40/2:20)</button>
+            <button type="button" id="btn-crowd-lunch" class="chip-btn" title="B.Tech 3rd Year Lunch Rush 11:45–1:25 (P/N/L/D Blocks, Food Hub & Cafeteria)">🍽 Lunch (11:45–1:25)</button>
+            <button type="button" id="btn-crowd-clear" class="chip-btn">Clear All</button>
+            <button type="button" id="btn-crowd-done" class="chip-btn">Done</button>
+          </div>
+        </div>
+        <div id="crowd-schedule-hint" style="font-size: 11px; color: var(--muted);">Click any walkway line on the map (or click <strong>👥 Crowd</strong> on any step in Directions) to mark/unmark congestion. B.Tech 3rd Year peak rush (3CSE09–3CSE11): <strong>Break 10:40–10:50 &amp; 2:20–2:30</strong> · <strong>Lunch 11:45–1:25</strong> (P/N/L/D blocks).</div>
+      </div>
+
+      <div id="viewport" class="viewport">
+        <div id="gps-status-pill" class="gps-status-pill hidden" aria-live="polite"></div>
+        <div id="fullscreen-route-hud" class="fullscreen-route-hud hidden"></div>
+        <!-- Unified Interactive Building & Floor-Plan Inspector Card (works in both 2D & 3D) -->
+        <div id="building-3d-card" class="building-3d-card hidden" style="max-width: 345px; z-index: 25;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+            <div>
+              <span id="b3d-block" class="badge badge-blue"></span>
+              <span id="b3d-floors" class="badge badge-green" style="margin-left: 4px;"></span>
+              <span id="b3d-access" class="badge badge-amber" style="margin-left: 4px;"></span>
+              <div id="b3d-title" style="font-size: 13.5px; font-weight: 700; margin-top: 4px;"></div>
+            </div>
+            <button id="b3d-close" style="background: none; border: none; color: var(--muted); font-size: 14px; padding: 2px 6px;">✕</button>
+          </div>
+          <div id="b3d-details" style="color: var(--muted); margin-top: 5px; line-height: 1.4;"></div>
+          <div id="b3d-floor-list" class="floor-list"></div>
+          <div style="display: flex; gap: 6px; margin-top: 9px;">
+            <button id="b3d-set-start" class="btn-outline" style="flex: 1; padding: 5px 8px; font-size: 11.5px;">Set as Start</button>
+            <button id="b3d-set-end" class="btn-primary" style="flex: 1; padding: 5px 8px; font-size: 11.5px;">Go Here</button>
+          </div>
+        </div>
+
+        <!-- Detailed Interactive 3D Campus View -->
+        <div id="campus-3d-wrap" class="campus-3d-wrap hidden">
+          <div class="campus-3d-bar">
+            <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
+              <button class="chip-btn cam-preset-btn" data-preset="aerial">Reset 3D</button>
+              <button id="btn-3d-fly" class="chip-btn" style="border-color: var(--emerald); color: var(--emerald); font-weight: 700;" title="Aerial camera flyover along active route">▶ Fly Route</button>
+              <button id="btn-3d-walk" class="chip-btn" style="border-color: var(--amber); color: var(--amber); font-weight: 700;" title="Street-level eye-height walk along route">🚶 Walk View</button>
+              <button id="btn-3d-mode-pan" class="chip-btn active" title="Left-click drag moves the map">✋ Pan</button>
+              <button id="btn-3d-mode-orbit" class="chip-btn" title="Left-click drag rotates the 3D angle">🔄 Rotate</button>
+              <button id="btn-3d-zoom-out" class="chip-btn" title="Zoom Out">−</button>
+              <span id="cam3d-zoom-readout" class="mono" style="font-size: 10.5px; padding: 0 3px; color: var(--amber);">100%</span>
+              <button id="btn-3d-zoom-in" class="chip-btn" title="Zoom In">+</button>
+              <button id="btn-3d-rot-left" class="chip-btn">↺</button>
+              <button id="btn-3d-rot-right" class="chip-btn">↻</button>
+              <button class="chip-btn cam-tilt-btn" data-tilt="low">Low</button>
+              <button class="chip-btn cam-tilt-btn" data-tilt="mid">Mid</button>
+              <button class="chip-btn cam-tilt-btn" data-tilt="top">Top</button>
+              <button id="btn-3d-sun" class="chip-btn" title="Synced to live official UTC → Bengaluru IST; click to toggle Live Sky vs Day Preview">🌙 Live Sky</button>
+            </div>
+          </div>
+          <div class="campus-3d-canvas-box">
+            <canvas id="campus-3d-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Realistic 360° Real-Photo Virtual Campus Tour -->
+        <div id="campus-360-wrap" class="campus-360-wrap hidden">
+          <div class="campus-3d-bar tour360-toolbar">
+            <div class="tour360-toolbar-group">
+              <span class="badge badge-blue">🌐 360° Street View</span>
+              <select id="tour360-start" class="tour360-select" aria-label="360 Start Location"></select>
+              <span style="color: var(--muted); font-size: 11px;">→</span>
+              <select id="tour360-end" class="tour360-select" aria-label="360 Destination Location"></select>
+              <div class="seg-group" role="group" aria-label="360 Route Algorithm" style="padding: 2px;">
+                <button type="button" data-algo="dijkstra" class="tour360-algo-btn seg-btn active" style="padding: 4px 9px; font-size: 11px;">Shortest Walk (Dijkstra)</button>
+                <button type="button" data-algo="bfs" class="tour360-algo-btn seg-btn" style="padding: 4px 9px; font-size: 11px;">Fewest Turns (BFS)</button>
+              </div>
+              <span id="tour360-route-metrics" class="mono tour360-metrics-pill">—</span>
+            </div>
+            <div class="tour360-toolbar-actions">
+              <button type="button" id="btn-360-prev" class="chip-btn" title="Previous stop on Dijkstra/BFS route">◀ Prev</button>
+              <button type="button" id="btn-360-autowalk" class="chip-btn" style="border-color: var(--emerald); color: var(--emerald); font-weight: 700;" title="Auto-step through every 360° stop along Dijkstra/BFS path">▶ Auto-Walk 360°</button>
+              <button type="button" id="btn-360-next" class="chip-btn" title="Next stop on Dijkstra/BFS route">Next ▶</button>
+              <button type="button" id="btn-360-reload" class="chip-btn" title="Reset 360° look direction &amp; reload tiles">↻ Reset Look</button>
+              <a id="btn-360-external" class="chip-btn" href="https://www.immersivetourz.com/presidencyuniversity/index.html" target="_blank" rel="noopener" style="text-decoration: none;">3DVista ↗</a>
+            </div>
+          </div>
+          <div id="tour360-route-bar" class="tour360-route-bar">
+            <div id="tour360-stops" class="tour360-stops"></div>
+            <div id="tour360-step-caption" class="tour360-step-caption">Drag anywhere in the 360° campus photo to look around.</div>
+          </div>
+          <div id="campus-360-stage" class="campus-360-frame-box">
+            <div id="tour360-viewport" class="tour360-pano-viewport">
+              <div id="tour360-cube" class="tour360-cube"></div>
+            </div>
+            <div class="tour360-hint-pill">🖱 Drag to look 360° · Scroll to zoom</div>
+            <div id="tour360-hud-arrow" class="tour360-hud-arrow"></div>
+            <div id="campus-360-loading" class="campus-360-overlay hidden">
+              <div>Loading 360° Panorama Tiles…</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pan-zoom-layer" style="transform-origin: center; transition: transform 0.08s ease-out;">
+          <svg id="campus-svg" class="map-theme-blueprint" viewBox="0 0 900 1200" width="660" height="880" xmlns="http://www.w3.org/2000/svg" style="display: block;">
+            <defs>
+              <pattern id="diag-hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--map-hatch)" stroke-width="1.1" />
+              </pattern>
+              <pattern id="draft-grid" width="30" height="30" patternUnits="userSpaceOnUse">
+                <path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--map-grid)" stroke-width="0.7" />
+              </pattern>
+              <pattern id="major-grid" width="120" height="120" patternUnits="userSpaceOnUse">
+                <path d="M 120 0 L 0 0 0 120" fill="none" stroke="var(--map-grid)" stroke-width="1.3" />
+              </pattern>
+              <filter id="ink-wobble" x="-4%" y="-4%" width="108%" height="108%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
+              </filter>
+              <filter id="bldg-shadow" x="-10%" y="-10%" width="125%" height="125%">
+                <feDropShadow dx="1.5" dy="2" stdDeviation="2" flood-color="var(--map-bldg-shadow)" />
+              </filter>
+              <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--map-text)" />
+              </marker>
+              <radialGradient id="flash-glow-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                <stop offset="35%" stop-color="#fde047" stop-opacity="0.95" />
+                <stop offset="70%" stop-color="#f59e0b" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- Clean Drafting Surface -->
+            <rect x="0" y="0" width="900" height="1200" fill="var(--map-bg)" />
+            <rect x="0" y="0" width="900" height="1200" fill="url(#draft-grid)" />
+            <rect x="0" y="0" width="900" height="1200" fill="url(#major-grid)" />
+
+            <!-- Architectural Sheet Frame -->
+            <rect x="22" y="20" width="856" height="1160" fill="none" stroke="var(--map-frame)" stroke-width="1.8" opacity="0.85" />
+            <rect x="30" y="28" width="840" height="1144" fill="none" stroke="var(--map-frame)" stroke-width="0.6" opacity="0.4" />
+            <g font-family="monospace" font-size="9" fill="var(--map-frame)" opacity="0.55" text-anchor="middle" pointer-events="none">
+              <text x="140" y="26">A</text><text x="290" y="26">B</text><text x="450" y="26">C</text><text x="610" y="26">D</text><text x="760" y="26">E</text>
+              <text x="140" y="1178">A</text><text x="290" y="1178">B</text><text x="450" y="1178">C</text><text x="610" y="1178">D</text><text x="760" y="1178">E</text>
+              <text x="14" y="160">1</text><text x="14" y="340">2</text><text x="14" y="520">3</text><text x="14" y="700">4</text><text x="14" y="880">5</text><text x="14" y="1060">6</text>
+              <text x="886" y="160">1</text><text x="886" y="340">2</text><text x="886" y="520">3</text><text x="886" y="700">4</text><text x="886" y="880">5</text><text x="886" y="1060">6</text>
+            </g>
+
+            <!-- Title -->
+            <text x="450" y="74" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="36" font-weight="600" letter-spacing="4.5" fill="var(--map-title)">PRESIDENCY UNIVERSITY</text>
+            <text id="svg-subtitle" x="450" y="95" text-anchor="middle" font-family="monospace" font-size="10" letter-spacing="2" fill="var(--map-frame)" opacity="0.78">CAMPUS BLUEPRINT · SIGNBOARD ORIENTATION (3D MODEL ALIGNED)</text>
+
+            <g id="map-world">
+              <!-- Soft Lawns & Sports Grounds (Exact GLB Polygons · 2.38x around Fountain 460,595) -->
+              <g id="layer-greenery" class="sketch-layer">
+                <polygon points="349,1032 266,1012 278,869 320,666 403,640 421,702 379,869" fill="var(--map-lawn)" stroke="var(--map-lawn-stroke)" stroke-width="1.2" class="bldg-interactive" data-id="mainlawn" />
+                <polygon points="504,672 468,607 498,595 510,631" fill="var(--map-lawn)" stroke="var(--map-lawn-stroke)" stroke-width="0.9" />
+                <polygon points="409,666 326,672 355,583 409,577" fill="var(--map-lawn)" stroke="var(--map-lawn-stroke)" stroke-width="0.9" />
+                <polygon points="633,797 555,797 555,666 718,666 718,726 633,726" fill="var(--map-lawn)" stroke="var(--map-lawn-stroke)" stroke-width="1" />
+                <rect x="441" y="812" width="81" height="150" rx="2" fill="var(--map-lawn)" stroke="var(--map-lawn-stroke)" stroke-width="1.2" class="bldg-interactive" data-id="sports" />
+                <line x1="441" y1="887" x2="522" y2="887" stroke="var(--map-lawn-stroke)" stroke-width="1.1" pointer-events="none" />
+                <circle cx="482" cy="887" r="12" fill="none" stroke="var(--map-lawn-stroke)" stroke-width="1.1" pointer-events="none" />
+                <text class="rot-label" data-x="338" data-y="850" x="338" y="850" font-family="system-ui, sans-serif" font-size="10" font-weight="600" letter-spacing="1.5" fill="var(--map-lawn-stroke)" text-anchor="middle" opacity="0.85" pointer-events="none">MAIN LAWN</text>
+              </g>
+
+              <!-- Campus Roads & Fountain Plaza (Exact GLB Road0..9 & Plaza) -->
+              <g id="layer-roads" class="sketch-layer">
+                <g fill="var(--map-road)" stroke="var(--map-road-edge)" stroke-width="1.4" stroke-linejoin="round">
+                  <polygon points="807,1050 640,1038 488,1020 426,1072 415,1058 485,1003 642,1020 808,1032" />
+                  <polygon points="486,1020 440,1017 424,1135 406,1135 426,1006 486,1003" />
+                  <polygon points="838,1104 422,1098 225,1122 36,1132 36,1115 224,1104 420,1080 838,1088" />
+                  <polygon points="376,1022 400,867 430,700 460,639 478,603 494,611 476,647 447,704 418,870 394,1025" />
+                  <polygon points="251,1004 269,867 299,699 360,590 396,542 410,553 375,600 316,705 287,870 269,1007" />
+                  <polygon points="210,1112 222,1009 242,987 254,1000 239,1014 227,1114" />
+                  <polygon points="245,977 228,835 193,730 166,699 92,745 83,730 164,681 209,722 245,831 263,975" />
+                  <polygon points="516,630 556,598 744,585 751,511 745,346 728,241 683,162 617,146 559,166 543,251 543,393 531,537 519,585 501,581 513,534 525,392 525,249 544,155 617,128 694,148 745,235 763,344 769,512 752,601 559,616 528,644" />
+                  <polygon points="366,604 210,577 145,539 133,413 214,384 429,441 424,458 211,402 149,420 161,532 215,560 369,586" />
+                  <polygon points="597,592 508,568 512,551 602,574" />
+                  <polygon points="260,580 272,580 272,490 367,490 367,476 260,476" />
+                  <polygon points="635,592 636,516 636,330 627,329 627,264 654,250 654,200 649,145 631,145 634,200 634,233 619,256 619,295 623,345 623,390 615,425 615,458 601,458 601,494 596,496 596,515 606,592" />
+                  <circle cx="460" cy="595" r="42" />
+                </g>
+                <!-- Seamless T-junction asphalt fill where connecting roads meet main loop -->
+                <polygon points="259,584 273,584 273,568 259,568" fill="var(--map-road)" stroke="none" />
+                <polygon points="605,595 636,595 636,584 605,584" fill="var(--map-road)" stroke="none" />
+                <polygon points="630,154 651,154 651,141 630,141" fill="var(--map-road)" stroke="none" />
+                <circle cx="460" cy="595" r="18" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.5" class="bldg-interactive" data-id="fountain" />
+                <circle cx="460" cy="595" r="12" fill="none" stroke="var(--map-bldg-stroke)" stroke-width="0.6" opacity="0.45" pointer-events="none" />
+              </g>
+
+              <g id="layer-arrows" class="sketch-layer">
+                <line x1="406" y1="950" x2="420" y2="870" stroke="var(--map-text)" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+                <line x1="436" y1="785" x2="452" y2="705" stroke="var(--map-text)" stroke-width="1.5" marker-end="url(#arrow-dark)" />
+                <line x1="160" y1="1116" x2="118" y2="1118" stroke="var(--map-text)" stroke-width="1.3" marker-end="url(#arrow-dark)" />
+                <line x1="650" y1="1095" x2="695" y2="1095" stroke="var(--map-text)" stroke-width="1.3" marker-end="url(#arrow-dark)" />
+              </g>
+
+              <!-- Campus Buildings (Aligned 1:1 with GLB Footprint Boxes) -->
+              <g id="layer-buildings" class="sketch-layer" filter="url(#bldg-shadow)">
+                <!-- Right Wing: Outer Academic Column (D, E, F, L, S & Under-Const. Annex) -->
+                <rect x="633" y="575" width="92" height="26" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1" stroke-dasharray="3 2" opacity="0.45" pointer-events="none" />
+                <rect x="633" y="575" width="92" height="26" fill="url(#diag-hatch)" opacity="0.5" pointer-events="none" />
+
+                <rect class="bldg-interactive" data-id="dblock" x="634" y="526" width="93" height="48" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect class="bldg-interactive" data-id="eblock" x="635" y="459" width="93" height="57" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect class="bldg-interactive" data-id="fblock" x="635" y="393" width="93" height="59" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect class="bldg-interactive" data-id="lblock" x="635" y="330" width="95" height="53" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect class="bldg-interactive" data-id="sblock" x="627" y="264" width="38" height="66" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+
+                <!-- Right Wing: Inner Engineering Cluster (Admission, H, J, K, N, P, Q, R, U) -->
+                <rect class="bldg-interactive" data-id="admission" x="541" y="495" width="56" height="46" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="541" y="495" width="56" height="46" fill="url(#diag-hatch)" pointer-events="none" />
+                <rect class="bldg-interactive" data-id="hblock" x="546" y="458" width="56" height="36" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="jblock" x="583" y="425" width="33" height="33" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="kblock" x="541" y="408" width="38" height="26" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+
+                <rect class="bldg-interactive" data-id="npqru" x="552" y="345" width="71" height="45" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="npqru" x="535" y="305" width="45" height="31" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="npqru" x="566" y="256" width="53" height="38" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="npqru" x="547" y="221" width="45" height="34" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+                <rect class="bldg-interactive" data-id="npqru" x="552" y="200" width="81" height="26" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.3" />
+
+                <!-- Right Courtyard Academic Wings (SoE, Commerce, Media, Law, UB Design) -->
+                <circle class="bldg-interactive" data-id="engineering" cx="632" cy="473" r="10" fill="transparent" stroke="transparent" />
+                <circle class="bldg-interactive" data-id="commerce" cx="528" cy="502" r="11" fill="transparent" stroke="transparent" />
+                <circle class="bldg-interactive" data-id="media" cx="618" cy="396" r="10" fill="transparent" stroke="transparent" />
+                <circle class="bldg-interactive" data-id="law" cx="616" cy="336" r="10" fill="transparent" stroke="transparent" />
+                <circle class="bldg-interactive" data-id="design" cx="606" cy="240" r="11" fill="transparent" stroke="transparent" />
+
+                <!-- Central Admin Wing (HR, HR-2/Registrar, COE, DSA, Fee/Med/Transport) -->
+                <rect class="bldg-interactive" data-id="hr" x="441" y="497" width="69" height="36" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="441" y="497" width="69" height="36" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <rect class="bldg-interactive" data-id="registrar" x="468" y="455" width="42" height="42" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="468" y="455" width="42" height="42" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <rect class="bldg-interactive" data-id="coe" x="405" y="457" width="43" height="29" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="405" y="457" width="43" height="29" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <!-- Connecting covered way between MBA/SOM (M Block) and DSA -->
+                <rect class="bldg-interactive" data-id="management" x="359" y="449" width="22" height="16" rx="1" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.2" />
+                <rect x="359" y="449" width="22" height="16" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <rect class="bldg-interactive" data-id="dsa" x="381" y="438" width="27" height="38" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="381" y="438" width="27" height="38" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <rect x="272" y="490" width="95" height="31" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="272" y="490" width="95" height="31" fill="url(#diag-hatch)" pointer-events="none" />
+                <rect class="bldg-interactive" data-id="medical" x="272" y="490" width="45" height="31" fill="transparent" stroke="transparent" />
+                <rect class="bldg-interactive" data-id="fee" x="317" y="490" width="50" height="31" fill="transparent" stroke="transparent" />
+                <rect class="bldg-interactive" data-id="transport" x="291" y="522" width="56" height="17" rx="2" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.1" />
+
+                <!-- Left Wing: M Block (MBA/SOM + 1F Library), Auditorium/Cafeteria, Hostel Mess, Parking -->
+                <rect class="bldg-interactive" data-id="management" x="240" y="438" width="119" height="38" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="240" y="438" width="119" height="38" fill="url(#diag-hatch)" pointer-events="none" />
+                <rect class="bldg-interactive" data-id="library" x="319" y="440" width="38" height="34" fill="transparent" stroke="transparent" />
+
+                <rect class="bldg-interactive" data-id="auditorium" x="154" y="488" width="107" height="45" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="154" y="488" width="107" height="45" fill="url(#diag-hatch)" pointer-events="none" />
+                <rect class="bldg-interactive" data-id="cafeteria" x="158" y="514" width="58" height="18" fill="transparent" stroke="transparent" />
+                <rect class="bldg-interactive" data-id="dominos" x="218" y="514" width="41" height="18" fill="transparent" stroke="transparent" />
+
+                <rect class="bldg-interactive" data-id="hostel" x="228" y="657" width="42" height="47" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+                <rect x="228" y="657" width="42" height="47" fill="url(#diag-hatch)" pointer-events="none" />
+
+                <!-- Sports Courts & Parking Pads -->
+                <rect class="bldg-interactive" data-id="cricket" x="564" y="669" width="59" height="33" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.2" />
+                <rect class="bldg-interactive" data-id="courts" x="653" y="669" width="59" height="33" rx="1.5" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.2" />
+                <rect class="bldg-interactive" data-id="parking" x="427" y="982" width="65" height="47" rx="2" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.2" opacity="0.85" />
+                <rect class="bldg-interactive" data-id="entrance" x="360" y="1037" width="74" height="27" rx="3" fill="var(--map-bldg)" stroke="var(--map-bldg-stroke)" stroke-width="1.4" />
+              </g>
+
+              <!-- Restored Missing Blocks (Clean Emerald Outline · GLB 1:1) -->
+              <g id="layer-missing-blocks" class="sketch-layer">
+                <rect class="bldg-interactive" data-id="dblock" x="634" y="526" width="93" height="48" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="eblock" x="635" y="459" width="93" height="57" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="fblock" x="635" y="393" width="93" height="59" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="lblock" x="635" y="330" width="95" height="53" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="sblock" x="627" y="264" width="38" height="66" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="hblock" x="546" y="458" width="56" height="36" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="jblock" x="583" y="425" width="33" height="33" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="kblock" x="541" y="408" width="38" height="26" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="npqru" x="552" y="345" width="71" height="45" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="npqru" x="535" y="305" width="45" height="31" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="npqru" x="566" y="256" width="53" height="38" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="npqru" x="547" y="221" width="45" height="34" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="npqru" x="552" y="200" width="81" height="26" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.5" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="library" x="319" y="440" width="38" height="34" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.3" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="courts" x="653" y="669" width="59" height="33" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.4" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="foodhub" x="526" y="382" width="44" height="20" rx="2" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.4" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="facparking" x="193" y="724" width="77" height="61" rx="2" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.4" stroke-dasharray="4 2" />
+                <rect class="bldg-interactive" data-id="dominos" x="218" y="514" width="41" height="18" rx="1.5" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.2" stroke-dasharray="3 2" />
+                <rect class="bldg-interactive" data-id="facparking" x="184" y="807" width="74" height="47" rx="2" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.2" stroke-dasharray="4 2" opacity="0.7" />
+                <rect class="bldg-interactive" data-id="facparking" x="82" y="863" width="119" height="83" rx="2" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.2" stroke-dasharray="4 2" opacity="0.7" />
+              </g>
+
+              <g id="layer-osm-overlay" pointer-events="none"></g>
+              <g id="layer-custom-nodes"></g>
+              <g id="layer-graph-edges"></g>
+              <g id="layer-graph-weights"></g>
+              <g id="layer-graph-nodes"></g>
+              <g id="layer-active-route" pointer-events="none"></g>
+              <g id="layer-gps-marker" pointer-events="none"></g>
+
+              <!-- Building Labels -->
+              <g id="layer-labels" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-weight="600" fill="var(--map-text)" text-anchor="middle" pointer-events="none">
+                <text class="rot-label" data-x="569" data-y="521" x="569" y="521" font-size="8.2">ADMISSION</text>
+                <text class="rot-label" data-x="476" data-y="518" x="476" y="518" font-size="9.5">HR OFFICE</text>
+                <text class="rot-label" data-x="489" data-y="479" x="489" y="479" font-size="7.2">REGISTRAR</text>
+                <text class="rot-label" data-x="427" data-y="475" x="427" y="475" font-size="9">COE</text>
+                <text class="rot-label" data-x="395" data-y="460" x="395" y="460" font-size="8.2">DSA</text>
+                <text class="rot-label" data-x="340" data-y="508" x="340" y="508" font-size="8.5">FEE</text>
+                <text class="rot-label" data-x="295" data-y="508" x="295" y="508" font-size="8">MED</text>
+                <text class="rot-label" data-x="320" data-y="533" x="320" y="533" font-size="7.2">TRANSPORT</text>
+                <text class="rot-label" data-x="278" data-y="452" x="278" y="452" font-size="8.8">MBA / SOM</text>
+                <text id="lbl-auditorium" x="208" y="504" font-size="9.5">AUDITORIUM</text>
+                <text class="rot-label" data-x="186" data-y="526" x="186" y="526" font-size="7.5">CAFETERIA</text>
+                <text class="rot-label" data-x="460" data-y="598" x="460" y="598" font-size="7.5">FOUNTAIN</text>
+                <text class="rot-label" data-x="594" data-y="688" x="594" y="688" font-size="8">CRICKET</text>
+                <g class="rot-group" data-x="482" data-y="887"><text x="482" y="883" font-size="9.5">SPORTS</text><text x="482" y="895" font-size="9.5">FIELD</text></g>
+                <g class="rot-group" data-x="249" data-y="681"><text x="249" y="677" font-size="8">HOSTEL</text><text x="249" y="688" font-size="8">MESS</text></g>
+                <g class="rot-group" data-x="460" data-y="1006"><text x="460" y="1002" font-size="8.5">PARKING</text><text x="460" y="1013" font-size="8">AREA</text></g>
+                <g class="rot-group" data-x="397" data-y="1052"><text x="397" y="1048" font-size="8.2">UNIVERSITY</text><text x="397" y="1059" font-size="8.2">ENTRANCE</text></g>
+                <text class="rot-label" data-x="130" data-y="1102" x="130" y="1102" font-size="9">FROM RAJANKUNTE</text>
+                <text class="rot-label" data-x="688" data-y="1079" x="688" y="1079" font-size="9">TOWARDS DIBBUR</text>
+              </g>
+
+              <!-- Right Wing Blocks & Restored Block Labels -->
+              <g id="layer-missing-labels" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-weight="700" fill="var(--map-missing-text)" text-anchor="middle" pointer-events="none">
+                <text class="rot-label" data-x="681" data-y="546" x="681" y="546" font-size="10">D BLOCK</text>
+                <text class="rot-label" data-x="682" data-y="483" x="682" y="483" font-size="10">E BLOCK</text>
+                <text class="rot-label" data-x="682" data-y="418" x="682" y="418" font-size="10">F BLOCK</text>
+                <text class="rot-label" data-x="683" data-y="351" x="683" y="351" font-size="10">L BLOCK</text>
+                <g class="rot-group" data-x="646" data-y="297"><text x="646" y="294" font-size="7.6">S BLOCK</text><text x="646" y="305" font-size="5.2" opacity="0.88">MAKER SPACE</text></g>
+                <text class="rot-label" data-x="574" data-y="479" x="574" y="479" font-size="9">H BLOCK</text>
+                <text class="rot-label" data-x="600" data-y="444" x="600" y="444" font-size="7.2">J BLOCK</text>
+                <text class="rot-label" data-x="560" data-y="424" x="560" y="424" font-size="7.2">K BLOCK</text>
+                <text class="rot-label" data-x="588" data-y="370" x="588" y="370" font-size="9.5">N BLOCK</text>
+                <text class="rot-label" data-x="558" data-y="323" x="558" y="323" font-size="8.5">P BLOCK</text>
+                <text class="rot-label" data-x="593" data-y="278" x="593" y="278" font-size="8.8">Q BLOCK</text>
+                <text class="rot-label" data-x="570" data-y="241" x="570" y="241" font-size="8.5">R BLOCK</text>
+                <text class="rot-label" data-x="593" data-y="216" x="593" y="216" font-size="9.5">U BLOCK</text>
+                <text class="rot-label" data-x="338" data-y="456" x="338" y="456" font-size="7">1F LIB</text>
+                <text class="rot-label" data-x="683" data-y="688" x="683" y="688" font-size="8">COURTS</text>
+                <text class="rot-label" data-x="548" data-y="395" x="548" y="395" font-size="6.4">FOOD HUB</text>
+                <g class="rot-group" data-x="232" data-y="755"><text x="232" y="751" font-size="8">FACULTY</text><text x="232" y="762" font-size="8">PARKING</text></g>
+                <text class="rot-label" data-x="238" data-y="526" x="238" y="526" font-size="6.2">DOMINO'S</text>
+                <text class="rot-label" data-x="221" data-y="833" x="221" y="833" font-size="7.5">FACULTY 2W</text>
+                <g class="rot-group" data-x="141" data-y="904"><text x="141" y="900" font-size="8">FACULTY</text><text x="141" y="911" font-size="8">PARKING (4W)</text></g>
+              </g>
+
+              <!-- Subtle Block Code Subtitles (Clean, No V1-V34 clutter) -->
+              <g id="layer-block-badges"></g>
+              <g id="layer-custom-labels" pointer-events="none"></g>
+
+              <g id="layer-markers" pointer-events="none">
+                <g transform="translate(280, 505)">
+                  <rect x="-1.5" y="-4.5" width="3" height="9" fill="var(--map-pin)" rx="0.5" />
+                  <rect x="-4.5" y="-1.5" width="9" height="3" fill="var(--map-pin)" rx="0.5" />
+                </g>
+              </g>
+            </g>
+
+            <!-- Clean Legend -->
+            <g id="layer-legend" transform="translate(684, 835)">
+              <text x="76" y="-8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.5" fill="var(--map-text)">LEGEND</text>
+              <rect x="0" y="0" width="152" height="60" fill="var(--map-bg)" fill-opacity="0.92" stroke="var(--map-frame)" stroke-width="1.2" rx="3" />
+              <line x1="14" y1="20" x2="46" y2="20" stroke="var(--map-route)" stroke-width="3.5" stroke-dasharray="6 3" />
+              <text x="96" y="23" text-anchor="middle" font-family="monospace" font-size="8.5" fill="var(--map-text)">SHORTEST ROUTE</text>
+              <rect x="14" y="34" width="32" height="12" rx="2" fill="var(--map-bldg-missing)" stroke="var(--map-bldg-missing-stroke)" stroke-width="1.2" stroke-dasharray="3 2" />
+              <text x="96" y="43" text-anchor="middle" font-family="monospace" font-size="8" fill="var(--map-missing-text)">RESTORED BLOCK</text>
+            </g>
+
+            <!-- Engineering Title Block -->
+            <g id="layer-titleblock" transform="translate(44, 130)" pointer-events="none">
+              <rect x="0" y="0" width="228" height="80" fill="var(--map-bg)" fill-opacity="0.9" stroke="var(--map-frame)" stroke-width="1.1" rx="3" />
+              <line x1="0" y1="20" x2="228" y2="20" stroke="var(--map-frame)" stroke-width="0.8" opacity="0.6" />
+              <line x1="0" y1="40" x2="228" y2="40" stroke="var(--map-frame)" stroke-width="0.8" opacity="0.6" />
+              <line x1="0" y1="60" x2="228" y2="60" stroke="var(--map-frame)" stroke-width="0.8" opacity="0.6" />
+              <text x="8" y="13.5" font-family="monospace" font-size="9.5" font-weight="700" fill="var(--map-frame)">PRESIDENCY UNIV. · BLR</text>
+              <text id="tb-orient" x="8" y="33" font-family="monospace" font-size="8.5" fill="var(--map-text)">ORIENTATION: SIGNBOARD (N=158°)</text>
+              <text x="8" y="53" font-family="monospace" font-size="8.5" fill="var(--map-text)">SCALE: ~0.59 m/px (3D CAL.)</text>
+              <text x="8" y="73" font-family="monospace" font-size="8.5" font-weight="700" fill="var(--map-missing-text)">FACULTY: Mr.Abhishek N</text>
+            </g>
+
+            <!-- Compass Rose -->
+            <g id="layer-compass" transform="translate(790, 955) scale(0.82)">
+              <circle cx="0" cy="0" r="54" fill="var(--map-bg)" fill-opacity="0.85" stroke="var(--map-frame)" stroke-width="1.4" />
+              <circle cx="0" cy="0" r="50" fill="none" stroke="var(--map-frame)" stroke-width="0.9" />
+              <circle cx="0" cy="0" r="42" fill="none" stroke="var(--map-frame)" stroke-width="0.7" />
+              <circle cx="0" cy="0" r="24" fill="none" stroke="var(--map-frame)" stroke-width="0.8" />
+              <g id="compass-needle" transform="rotate(158)">
+                <polygon points="0,0 -5,-5 0,-38" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(45)" />
+                <polygon points="0,0 5,-5 0,-38" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(45)" />
+                <polygon points="0,0 -5,-5 0,-38" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(135)" />
+                <polygon points="0,0 5,-5 0,-38" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(135)" />
+                <polygon points="0,0 -5,-5 0,-38" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(225)" />
+                <polygon points="0,0 5,-5 0,-38" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(225)" />
+                <polygon points="0,0 -5,-5 0,-38" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(315)" />
+                <polygon points="0,0 5,-5 0,-38" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.6" transform="rotate(315)" />
+                <polygon points="0,0 -7,-7 0,-58" fill="var(--map-pin)" stroke="var(--map-frame)" stroke-width="0.8" />
+                <polygon points="0,0 7,-7 0,-58" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.8" />
+                <polygon points="0,0 -7,-7 0,-58" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(90)" />
+                <polygon points="0,0 7,-7 0,-58" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(90)" />
+                <polygon points="0,0 -7,-7 0,-58" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(180)" />
+                <polygon points="0,0 7,-7 0,-58" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(180)" />
+                <polygon points="0,0 -7,-7 0,-58" fill="var(--map-frame)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(270)" />
+                <polygon points="0,0 7,-7 0,-58" fill="var(--map-bg)" stroke="var(--map-frame)" stroke-width="0.8" transform="rotate(270)" />
+                <g font-family="Georgia, 'Times New Roman', serif" font-weight="700" fill="var(--map-text)" text-anchor="middle">
+                  <text x="0" y="-63" font-size="14" fill="var(--map-pin)">N</text>
+                  <text x="0" y="-63" font-size="14" transform="rotate(90)">E</text>
+                  <text x="0" y="-63" font-size="14" transform="rotate(180)">S</text>
+                  <text x="0" y="-63" font-size="14" transform="rotate(270)">W</text>
+                  <text x="0" y="-58" font-size="8.5" transform="rotate(45)">NE</text>
+                  <text x="0" y="-58" font-size="8.5" transform="rotate(135)">SE</text>
+                  <text x="0" y="-58" font-size="8.5" transform="rotate(225)">SW</text>
+                  <text x="0" y="-58" font-size="8.5" transform="rotate(315)">NW</text>
+                </g>
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Sidebar Tabs -->
+    <aside class="card sidebar-card">
+      <div class="tabs">
+        <button data-tab="route" class="tab-btn active">Directions</button>
+        <button data-tab="algo" class="tab-btn">Distances</button>
+        <button data-tab="edit" class="tab-btn">Add Place</button>
+      </div>
+
+      <!-- TAB 1: Simple Step-by-Step Directions -->
+      <div id="tab-route" class="tab-panel">
+        <div class="box" style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label class="field-label">1. Where are you starting from?</label>
+            <select id="select-start" class="select" style="margin-bottom: 6px;"></select>
+            <input id="filter-start" type="search" class="input" placeholder="Optional: type building or room (e.g. MT03, Gate)" />
+            <div id="room-badge-start" class="hidden" style="font-size: 12px; color: var(--emerald); margin-top: 4px; font-weight: 600;"></div>
+          </div>
+
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label class="field-label" style="margin-bottom: 0;">2. Where do you want to go?</label>
+              <button id="btn-swap" class="btn-outline" title="Swap Start and Destination" style="padding: 3px 10px; font-size: 12px;">⇅ Swap</button>
+            </div>
+            <select id="select-end" class="select" style="margin-bottom: 6px;"></select>
+            <input id="filter-end" type="search" class="input" placeholder="Optional: type room or place (e.g. DIV01, Library)" />
+            <div id="room-badge-end" class="hidden" style="font-size: 12px; color: var(--primary); margin-top: 4px; font-weight: 600;"></div>
+          </div>
+
+          <div id="endpoints-block-info" class="hidden"></div>
+        </div>
+
+        <!-- Big Easy-to-Read Walking Summary -->
+        <section id="overall-distance-section" class="distance-summary-card" aria-live="polite">
+          <div class="distance-summary-label">Total Walking Distance</div>
+          <div id="overall-distance-sentence" class="distance-summary-sentence">
+            Going from <strong>—</strong> to <strong>—</strong>
+          </div>
+          <div class="distance-summary-main">
+            <span id="overall-distance-value" class="distance-summary-value mono">— m</span>
+            <span id="overall-distance-time" class="badge badge-green" style="font-size: 12px; padding: 4px 10px;">~— min walk</span>
+          </div>
+          <div id="overall-distance-breakdown" class="distance-summary-meta"></div>
+        </section>
+
+        <button id="btn-find-route" class="btn-primary">Show Route on Map</button>
+
+        <details class="box" style="font-size: 12.5px;">
+          <summary style="cursor: pointer; font-weight: 600; color: var(--muted);">Route Option (Shortest Walk · Stairs / Lift)</summary>
+          <div style="display: flex; gap: 6px; margin-top: 8px;">
+            <button id="btn-mode-stairs" type="button" class="btn-outline" style="flex: 1; font-size: 11px; padding: 5px 8px; border-color: var(--primary); color: var(--primary); background: rgba(56, 189, 248, 0.14);">🪜 Stairs (+15m/fl)</button>
+            <button id="btn-mode-lift" type="button" class="btn-outline" style="flex: 1; font-size: 11px; padding: 5px 8px;">🛗 Lift (+10m/fl)</button>
+          </div>
+          <div class="algo-grid" style="margin-top: 8px;">
+            <label class="algo-card">
+              <input type="radio" name="algo" value="dijkstra" checked />
+              <div>
+                <div style="font-weight: 700;">Shortest Walk</div>
+                <div style="font-size: 10.5px; color: var(--muted);">Dijkstra (Min m)</div>
+              </div>
+            </label>
+            <label class="algo-card">
+              <input type="radio" name="algo" value="bfs" />
+              <div>
+                <div style="font-weight: 700;">Fewest Turns</div>
+                <div style="font-size: 10.5px; color: var(--muted);">BFS (Hops)</div>
+              </div>
+            </label>
+          </div>
+        </details>
+
+        <div class="box" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <span style="font-size: 13.5px; font-weight: 700;">Step-by-Step Guide</span>
+            <span id="route-totals" class="mono" style="font-size: 12.5px; font-weight: 700; color: var(--amber);">—</span>
+          </div>
+          <span id="route-algo-badge" class="hidden">Dijkstra (Shortest Distance)</span>
+          <div id="route-compare" class="hidden" style="font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--accent);"></div>
+          <ol id="route-steps" class="step-list"></ol>
+        </div>
+      </div>
+
+      <!-- TAB 2: Distances, Problem Solving, Complexity & Code -->
+      <div id="tab-algo" class="tab-panel hidden">
+        <div class="box" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-size: 13px; font-weight: 700;">Check Walking Distance Between Two Places</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <select id="dist-a" class="select"></select>
+            <select id="dist-b" class="select"></select>
+          </div>
+          <div id="dist-compare-result" style="font-size: 12.5px; line-height: 1.5;"></div>
+        </div>
+
+        <details class="box" style="font-size: 12px;">
+          <summary style="cursor: pointer; font-weight: 700;">All Path Distances (Meters)</summary>
+          <input id="edge-search" type="search" class="input" placeholder="Filter paths (e.g. Entrance, M Block)..." style="margin-top: 8px;" />
+          <div id="edge-table" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px;"></div>
+        </details>
+
+        <div class="box" style="display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span style="font-size: 12.5px; font-weight: 700;">How Routing Works (Graph)</span>
+            <div style="display: flex; gap: 4px; align-items: center;">
+              <span id="algo-complexity" class="badge badge-amber mono">Dijkstra · O(V² + E)</span>
+              <span class="badge badge-blue mono">BFS · O(V + E)</span>
+            </div>
+          </div>
+          <div id="algo-metrics" style="font-size: 12px; color: var(--muted); line-height: 1.45;"></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 6px;">
+            <div class="field-label" style="margin: 0;">Locations Checked</div>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" id="trace-btn-dijkstra" class="chip-btn active">Dijkstra</button>
+              <button type="button" id="trace-btn-bfs" class="chip-btn">BFS</button>
+            </div>
+          </div>
+          <div id="algo-visited-order" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+        </div>
+
+        <details class="box" id="algo-details-box">
+          <summary style="cursor: pointer; font-size: 12.5px; font-weight: 700;">Algorithm, Test Cases &amp; Complexity Details</summary>
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+            <div id="algo-problem-approach" style="font-size: 11.5px; color: var(--muted); line-height: 1.45;"></div>
+            <div id="algo-live-ve" class="mono" style="font-size: 11px; color: var(--amber);"></div>
+            <div style="overflow-x: auto;">
+              <table class="complexity-table">
+                <thead>
+                  <tr><th>Operation</th><th>Time (Big-O)</th><th>Space (Big-O)</th></tr>
+                </thead>
+                <tbody id="algo-complexity-body"></tbody>
+              </table>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px;">
+              <span style="font-size: 12px; font-weight: 700;">Test Cases &amp; Expected Output</span>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span id="test-summary-badge" class="badge badge-green mono">—</span>
+                <button type="button" id="btn-run-tests" class="btn-outline" style="padding: 4px 8px; font-size: 11px;">▶ Run Tests</button>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="complexity-table">
+                <thead>
+                  <tr><th>Case &amp; Input</th><th>Output</th><th>Status</th></tr>
+                </thead>
+                <tbody id="test-results-body"></tbody>
+              </table>
+            </div>
+
+            <details class="box" style="padding: 8px 10px; font-size: 11.5px;">
+              <summary style="cursor: pointer; font-weight: 700;">Viva Q&amp;A Summary (3 Marks)</summary>
+              <div id="algo-viva-qa" style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;"></div>
+            </details>
+
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 12px; font-weight: 700;">Source Code</span>
+              <button id="btn-copy-code" class="btn-outline" style="padding: 4px 8px; font-size: 11px;">Copy Code</button>
+            </div>
+            <pre id="algo-code-view" class="code-block mono"></pre>
+          </div>
+        </details>
+      </div>
+
+      <!-- TAB 4: Add Location & Connect Locations -->
+      <div id="tab-edit" class="tab-panel hidden">
+        <div class="box" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 12px; font-weight: 700;">1. Add Location (Vertex)</span>
+            <span class="mono" style="font-size: 10px; color: var(--muted);">V ← V ∪ {v}</span>
+          </div>
+          <input id="new-loc-name" type="text" class="input" placeholder="Name (e.g. SHUTTLE PARKING)" />
+          <input id="new-loc-block" type="text" class="input mono" placeholder="Block Code (e.g. Gate-W)" />
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <input id="new-loc-x" type="number" class="input mono" min="40" max="860" value="460" />
+            <input id="new-loc-y" type="number" class="input mono" min="110" max="1100" value="540" />
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button id="btn-pick-map" class="btn-outline" style="flex: 1;">Pick on Map</button>
+            <button id="btn-add-loc" class="btn-primary" style="flex: 1;">Add Location</button>
+          </div>
+        </div>
+
+        <div class="box" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 12px; font-weight: 700;">2. Connect Locations (Edge)</span>
+            <span class="mono" style="font-size: 10px; color: var(--muted);">E ← E ∪ {(u,v,w)}</span>
+          </div>
+          <select id="edge-from" class="select"></select>
+          <select id="edge-to" class="select"></select>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <input id="edge-weight" type="number" class="input mono" min="5" max="2000" value="80" style="flex: 1;" />
+            <span style="font-size: 12px; color: var(--muted);">m</span>
+            <button id="btn-estimate-dist" class="btn-outline">Auto</button>
+          </div>
+          <button id="btn-add-edge" class="btn-primary">Connect Path</button>
+        </div>
+
+        <div id="edit-feedback" class="box hidden" style="font-size: 12px; border-color: var(--primary);"></div>
+        <button id="btn-reset-graph" class="btn-outline">Reset Graph to Default</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Clean Quick Reference Modal: Official Hours, Helpdesks & Portals -->
+  <div id="campus-info-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="campus-info-title" style="position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 23, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px;">
+    <div class="card" style="max-width: 520px; width: 100%; padding: 16px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(0,0,0,0.6); max-height: 86vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div>
+          <div id="campus-info-title" style="font-size: 15px; font-weight: 700;">Presidency University — Quick Campus Guide</div>
+          <div style="font-size: 11px; color: var(--muted);">Itgalpura, Rajanukunte, Yelahanka, Bengaluru – 560119 · <span id="campus-live-clock" style="color: var(--primary); font-weight: 600;">Syncing live UTC…</span></div>
+        </div>
+        <button id="campus-info-close" class="btn-outline" style="padding: 3px 9px; font-size: 13px;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12px;">
+        <div class="box" style="padding: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <strong style="color: var(--primary);">Timings &amp; Campus Shuttles</strong>
+            <span id="campus-live-rush-badge" class="badge badge-blue" style="font-size: 10px;">Live Status</span>
+          </div>
+          <div style="color: var(--muted); margin-top: 4px; line-height: 1.5;">
+            • <strong>Library</strong>: Mon–Sat <strong>8:30 AM – 6:30 PM</strong> (1st &amp; 3rd Sat till 4:30 PM · Closed Sun) <span id="live-status-lib" style="color: var(--amber); font-weight: 600;"></span><br>
+            • <strong>AC Buses &amp; Shuttles</strong>: Mon–Sat <strong>6:00 AM – 7:00 PM</strong> (Rajanukunte Main Rd &amp; 2 km Hostels) <span id="live-status-bus" style="color: var(--amber); font-weight: 600;"></span><br>
+            • <strong>Sports Complex</strong>: Mon–Sat 9:00 AM – 6:00 PM (sports@presidencyuniversity.in) <span id="live-status-sports" style="color: var(--amber); font-weight: 600;"></span>
+          </div>
+        </div>
+
+        <div class="box" style="padding: 10px;">
+          <strong style="color: var(--emerald);">Medical Center &amp; Accessibility</strong>
+          <div style="color: var(--muted); margin-top: 4px; line-height: 1.5;">
+            • <strong>Medical Center (Manipal Hospitals)</strong>: Doctor + Nurse till 9:00 PM · 10 Beds · 24h Ambulance<br>
+            • <strong>Wheelchair Access</strong>: <strong>2 wheelchairs stationed in every block</strong> across campus<br>
+            • <strong>Counselling</strong>: Student Affairs Room &amp; 24/7 <em>1to1help</em> confidential support
+          </div>
+        </div>
+
+        <div class="box" style="padding: 10px;">
+          <strong style="color: var(--amber);">Helpdesk &amp; Emergency Contacts</strong>
+          <div style="color: var(--muted); margin-top: 4px; line-height: 1.5;">
+            • <strong>University Board</strong>: +91 080-23093500 · Admissions: +91 9022092222<br>
+            • <strong>Transport Desk</strong>: +91 9742255744 / +91 8217865141 · Hostel: +91 9022092222<br>
+            • <strong>Grievance</strong>: studentgrievance@presidencyuniversity.in · <strong>Anti-Ragging (24×7)</strong>: 1800-180-5522
+          </div>
+        </div>
+
+        <div class="box" style="padding: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <strong style="color: var(--text);">Official University Websites &amp; Portals</strong>
+            <span class="badge badge-blue" style="font-size: 10px;">9 Official Sites</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://presidencyuniversity.in/" target="_blank" rel="noopener">Main Website</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://apply.presidencyuniversity.in/" target="_blank" rel="noopener">Admissions Portal</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://presidencyuniversity.linways.com/" target="_blank" rel="noopener">Linways ERP &amp; Bus</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://www.presidencyexams.com/" target="_blank" rel="noopener">Exam Results</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://library.presidencyuniversity.in/" target="_blank" rel="noopener">Library (LKRC)</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://opac.presidencyuniversity.in/" target="_blank" rel="noopener">Koha OPAC</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://alumni.presidencyuniversity.in/" target="_blank" rel="noopener">Alumni (AAPU)</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://journal.presidencyuniversity.in/" target="_blank" rel="noopener">Research Journal</a>
+            <a class="btn-outline" style="font-size: 11px; padding: 4px 8px; text-decoration: none;" href="https://www.immersivetourz.com/presidencyuniversity/index.html" target="_blank" rel="noopener">360° Virtual Tour</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Lower-Right Campus Chatbot -->
+  <div id="campus-chatbot-root" class="chatbot-root"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
